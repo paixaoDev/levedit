@@ -1,6 +1,7 @@
 // Ícones de linha (24×24, traço) usados na interface.
 export const TOOL_ICONS = {
   select: 'M5 3l13 8-6 1.5L9 19z',
+  build: 'M3 21h18 M5 21V11l4-3 4 3v10 M13 21V6l3-3 3 3v15 M8 14h2 M15 9h2 M15 13h2',
   corridor: 'M3 20c3-8 6-12 9-12s4 4 9-4 M5 21c3-8 6-11 8-11s3 3 8-4',
   wall: 'M3 7h18v10H3z M3 12h18 M9 7v5 M15 12v5',
   area: 'M4 5h16v14H4z M4 5l3 3h10l3-3 M7 8v8 M17 8v8',

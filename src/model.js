@@ -179,6 +179,11 @@ export const ASSET_KINDS = {
   platform: 'Plataforma',
   pillar: 'Pilar',
   arch: 'Arco',
+  // construção (ferramenta Construir): pegada de 4 × 4 m
+  cottage: 'Casa térrea',
+  townhouse: 'Sobrado',
+  tower: 'Torre',
+  watchtower: 'Torre de vigia',
   crate: 'Caixa',
   barrel: 'Barril',
   rock: 'Pedra',
