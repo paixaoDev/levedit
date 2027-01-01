@@ -105,6 +105,7 @@ Uma vez só: em **Settings → Pages → Build and deployment**, escolha **Sourc
 
 **Arquivo**
 - Autosave no navegador, desfazer/refazer, salvar/abrir `.level.json`, exportar a cena em **GLB** e capturar **PNG**.
+- **GLB leve**: objetos repetidos (mesmo tipo, cor e escala) viram um modelo só no arquivo, e cada cópia é apenas uma referência com posição, rotação e escala. Um material por cor, sem UV nem marcadores do editor, separado por andar. Abre no Blender (como cópias ligadas), Godot, Unity e em qualquer visualizador glTF.
 
 ## Atalhos
 
