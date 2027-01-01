@@ -97,19 +97,35 @@ export function carParts(c, opts = {}) {
 /** Modelos importados (GLB) já carregados: id -> THREE.Object3D */
 export const customModels = new Map();
 
+// Geometrias de cada modelo importado, já na posição final e compartilhadas por
+// todas as cópias (no editor e no GLB exportado, onde viram um modelo só).
+const customGeometries = new Map();
+
+function customGeometryList(id, src) {
+  let list = customGeometries.get(id);
+  if (!list || list.src !== src) {
+    list = [];
+    list.src = src;
+    src.updateMatrixWorld(true);
+    src.traverse((o) => {
+      if (o.isMesh && o.geometry) {
+        let geo = o.geometry.clone();
+        geo.applyMatrix4(o.matrixWorld);
+        if (geo.index) geo = geo.toNonIndexed();
+        geo.__shared = true; // não é descartada junto com o objeto
+        list.push(geo);
+      }
+    });
+    customGeometries.set(id, list);
+  }
+  return list;
+}
+
 function customParts(asset) {
   const src = customModels.get(asset.customId);
   if (!src) return [part(G.box(1, 1, 1), '#ffffff', 0, 0.5, 0)];
   const root = new THREE.Group();
-  src.updateMatrixWorld(true);
-  src.traverse((o) => {
-    if (o.isMesh && o.geometry) {
-      const geo = o.geometry.clone();
-      geo.applyMatrix4(o.matrixWorld);
-      const m = makeMesh(geo, asset.color, { threshold: 35 });
-      root.add(m);
-    }
-  });
+  for (const geo of customGeometryList(asset.customId, src)) root.add(makeMesh(geo, asset.color, { threshold: 35 }));
   return [root];
 }
 

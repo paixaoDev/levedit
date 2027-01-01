@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { buildExportScene } from './export/glb.js';
 import { Store } from './store.js';
 import { Viewport } from './editor/viewport.js';
 import { Tools, TOOL_INFO } from './editor/tools.js';
@@ -625,18 +626,14 @@ class App {
   }
 
   exportGlb() {
-    const root = new THREE.Group();
-    for (const [id, g] of this.vp.objects) {
-      const o = this.store.get(id);
-      if (!o || o.type === 'agent' || !g.visible) continue;
-      const c = g.clone(true);
-      const rm = [];
-      c.traverse((m) => { if (m.isLineSegments || m.userData.editorOnly) rm.push(m); });
-      rm.forEach((m) => m.parent.remove(m));
-      root.add(c);
-    }
-    new GLTFExporter().parse(root, (res) => {
+    // cena limpa: objetos repetidos viram um modelo só, referenciado por cada cópia
+    const { scene, stats } = buildExportScene(this.vp.objects, this.store.doc);
+    new GLTFExporter().parse(scene, (res) => {
       this.download(`${slug(this.store.doc.name)}.glb`, new Blob([res], { type: 'model/gltf-binary' }));
+      const size = res.byteLength >= 1024 * 1024 ? `${(res.byteLength / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(res.byteLength / 1024))} KB`;
+      this.toast(stats.reused
+        ? `GLB exportado (${size}). ${stats.reused} ${stats.reused === 1 ? 'modelo reaproveitado' : 'modelos reaproveitados'} em ${stats.copies} cópias.`
+        : `GLB exportado (${size}).`);
     }, (err) => this.toast(`Falha ao exportar: ${err.message}`), { binary: true });
   }
 
