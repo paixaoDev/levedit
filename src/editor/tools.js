@@ -2,6 +2,7 @@
 // área), colocação (assets, agentes, escadas) e alças de pontos de controle.
 import * as THREE from 'three';
 import { makeObject, ASSET_KINDS, itemGroups } from '../model.js';
+import { makeSet } from '../kits.js';
 import { buildObject, makeContext } from '../builders/index.js';
 import { nodeHalf, halfAt, attachEnd, detachEnd, findAttachTarget, findAreaTarget, widthLimit, obstacleLines, nodeCollisions, hasAgents, pushCorridor, markEdited } from '../builders/corridorPath.js';
 import { computeFrames, offsetPoints, samplePath, segmentArc, arcPoint, hasArcs, expandArcs, closestOnPolyline } from '../math/curve.js';
@@ -1408,6 +1409,10 @@ export class Tools extends EventTarget {
     const opt = this.options[t];
     const levelId = this.store.doc.activeLevelId;
     const count = this.store.doc.objects.filter((o) => o.type === t).length + 1;
+    if (t === 'asset' && opt.set) {
+      // conjunto do kit: a peça principal e as presas nela
+      return makeSet(opt.set.kit, opt.set.id, { x: p.x, z: p.z, levelId, names: this._setNames() });
+    }
     if (t === 'asset') {
       return makeObject('asset', { name: `${opt.label || ASSET_KINDS[opt.kind] || opt.kind} ${count}`, kind: opt.kind, customId: opt.customId || null, color: opt.color, levelId, x: p.x, z: p.z });
     }
@@ -1447,14 +1452,24 @@ export class Tools extends EventTarget {
     return null;
   }
 
+  /** Contagem por tipo para nomear as peças de um conjunto (Cadeira 3, Cadeira 4...). */
+  _setNames() {
+    const names = {};
+    for (const o of this.store.doc.objects) if (o.type === 'asset') names[o.kind] = (names[o.kind] || 0) + 1;
+    return names;
+  }
+
   _place(p, keep) {
     if (this.tool === 'connector' && this.store.doc.levels.length < 2) {
       this.dispatchEvent(new CustomEvent('toast', { detail: 'Crie um segundo nível para conectar com escada/rampa.' }));
       return;
     }
     const obj = this._placeObject(p);
-    if (!obj) return;
-    this.store.addObject(obj);
+    if (!obj || (Array.isArray(obj) && !obj.length)) return;
+    if (Array.isArray(obj)) {
+      this.store.mutate((d) => { d.objects.push(...obj); }, { ids: obj.map((o) => o.id), structure: true });
+      this.store.select(obj[0].id);
+    } else this.store.addObject(obj);
     if (!keep) this.setTool('select');
     else this._clearPreview();
   }
@@ -1463,8 +1478,16 @@ export class Tools extends EventTarget {
     if (!this.cursor) return;
     if (!this.preview) {
       const obj = this._placeObject({ x: 0, z: 0 });
-      if (!obj) return;
-      this.preview = buildObject(obj, this.vp.ctx);
+      if (!obj || (Array.isArray(obj) && !obj.length)) return;
+      if (Array.isArray(obj)) {
+        // conjunto: a principal está na origem, então as presas já estão no lugar relativo
+        this.preview = new THREE.Group();
+        for (const o of obj) {
+          const w = o.parentId ? { ...o, parentId: null, rotY: o.rotY + obj[0].rotY } : o;
+          if (o.parentId) { const c = Math.cos(obj[0].rotY), s = Math.sin(obj[0].rotY); w.x = o.x * c + o.z * s; w.z = -o.x * s + o.z * c; }
+          this.preview.add(buildObject(w, this.vp.ctx));
+        }
+      } else this.preview = buildObject(obj, this.vp.ctx);
       applyVisualState(this.preview, 'ghost');
       this.preview.userData.baseY = this.preview.position.y;
       this.vp.helpers.add(this.preview);

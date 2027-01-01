@@ -4,6 +4,7 @@ import { DECO_TYPES, ASSET_KINDS, AGENT_MODES, BEHAVIORS, BREAKABLE_KINDS, itemG
 import { GOALS, GROUP, rulesUsing, describeRule, targetName } from '../logic/schema.js';
 import { OBJECT_SCRIPT_EXAMPLES } from '../logic/script.js';
 import { ASSET_ICONS } from '../builders/assets.js';
+import { KITS, kitOf, kindColor } from '../kits.js';
 import { setByPath } from '../util.js';
 import { objectLevelIds, assetHeight, suggestChildHeight, worldTransform, toParentLocal, withDescendants, wallHeightOf } from '../levels.js';
 import { samplePath, pathLength } from '../math/curve.js';
@@ -157,6 +158,14 @@ export class Panels {
     if (!doc.objects.length) this.$outliner.append(el('li', { class: 'empty' }, 'Nenhum objeto ainda. Escolha uma ferramenta à esquerda da cena para começar.'));
   }
 
+  /** Troca o kit do mapa (entra no desfazer). */
+  setKit(kit) {
+    this.store.mutate((d) => { d.kit = kit; }, { ids: [] });
+    const a = this.app.tools.options.asset;
+    if (a.set && a.set.kit !== kit) a.set = null;
+    this.renderToolOptions();
+  }
+
   // ------------------------------------------------------------ opções de ferramenta
   renderToolOptions() {
     const tools = this.app.tools;
@@ -203,23 +212,59 @@ export class Panels {
     } else if (t === 'connector') {
       box.append(field(opt, { key: 'style', label: 'Tipo', type: 'select', options: { stairs: 'Escada', ramp: 'Rampa' } }, onF));
     } else if (t === 'asset') {
+      const doc = this.store.doc;
+      const kit = kitOf(doc);
+      // kit do mapa: escolhe quais objetos aparecem primeiro (e os conjuntos prontos)
+      box.append(field({ kit: doc.kit || '' }, { key: 'kit', label: 'Kit do mapa', type: 'select', options: { '': 'Nenhum', ...Object.fromEntries(Object.entries(KITS).map(([id, k]) => [id, k.name])) } },
+        (k, v) => this.setKit(v || null)));
+      const kindBtn = (k) => el('button', {
+        type: 'button', class: opt.kind === k && !opt.set ? 'active' : '', title: ASSET_KINDS[k],
+        onclick: () => {
+          Object.assign(tools.options.asset, { customId: null, set: null, label: ASSET_KINDS[k] });
+          if (kindColor(k, null)) tools.options.asset.color = kindColor(k);
+          set('kind', k);
+        },
+        html: `<svg viewBox="0 0 24 24"><path d="${ASSET_ICONS[k]}"/></svg><span>${ASSET_KINDS[k]}</span>`,
+      });
+      const kitKinds = new Set(Object.values(KITS).flatMap((k) => k.kinds));
+      const base = Object.keys(ASSET_KINDS).filter((k) => k !== 'custom' && !kitKinds.has(k));
+      const label = (txt) => el('div', { class: 'pal-label' }, txt);
       const pal = el('div', { class: 'palette' });
-      const kinds = Object.entries(ASSET_KINDS).filter(([k]) => k !== 'custom');
-      for (const [k, label] of kinds) {
-        pal.append(el('button', {
-          type: 'button', class: opt.kind === k ? 'active' : '', title: label,
-          onclick: () => { tools.options.asset.customId = null; tools.options.asset.label = label; set('kind', k); },
-          html: `<svg viewBox="0 0 24 24"><path d="${ASSET_ICONS[k]}"/></svg><span>${label}</span>`,
-        }));
+      if (kit) {
+        const sets = el('div', { class: 'palette wide' });
+        for (const [sid, sd] of Object.entries(kit.sets)) {
+          sets.append(el('button', {
+            type: 'button', class: opt.set?.id === sid && opt.set?.kit === doc.kit ? 'active' : '', title: `${sd.name}: ${sd.pieces.map((p) => ASSET_KINDS[p.kind]).join(', ')}`,
+            onclick: () => { tools.options.asset.set = { kit: doc.kit, id: sid }; set('kind', sd.pieces[0].kind); },
+            html: `<svg viewBox="0 0 24 24"><path d="${ASSET_ICONS[sd.icon]}"/></svg><span>${sd.name}</span>`,
+          }));
+        }
+        box.append(label('Conjuntos prontos'), sets, label(`Objetos · ${kit.name}`));
+        for (const k of kit.kinds) pal.append(kindBtn(k));
+        box.append(pal);
+        const rest = el('div', { class: 'palette' });
+        for (const k of [...base, ...Object.entries(KITS).filter(([id]) => id !== doc.kit).flatMap(([, x]) => x.kinds)]) if (!kit.kinds.includes(k)) rest.append(kindBtn(k));
+        box.append(el('details', { class: 'pal-more' }, el('summary', {}, 'Outros objetos'), rest));
+      } else {
+        for (const k of base) pal.append(kindBtn(k));
+        box.append(pal);
+        for (const kd of Object.values(KITS)) {
+          const p2 = el('div', { class: 'palette' });
+          for (const k of kd.kinds) if (!base.includes(k)) p2.append(kindBtn(k));
+          box.append(el('details', { class: 'pal-more' }, el('summary', {}, kd.name), p2));
+        }
       }
+      const custom = el('div', { class: 'palette' });
       for (const [cid, ca] of Object.entries(this.store.doc.customAssets || {})) {
-        pal.append(el('button', {
+        custom.append(el('button', {
           type: 'button', class: opt.kind === 'custom' && opt.customId === cid ? 'active' : '', title: ca.name,
-          onclick: () => { tools.options.asset.customId = cid; tools.options.asset.label = ca.name; set('kind', 'custom'); },
+          onclick: () => { Object.assign(tools.options.asset, { customId: cid, set: null, label: ca.name }); set('kind', 'custom'); },
           html: `<svg viewBox="0 0 24 24"><path d="${ASSET_ICONS.custom}"/></svg><span>${ca.name.slice(0, 12)}</span>`,
         }));
       }
-      box.append(pal, field(opt, { key: 'color', label: 'Cor', type: 'color' }, onF));
+      if (custom.childElementCount) box.append(label('Modelos importados'), custom);
+      if (!opt.set) box.append(field(opt, { key: 'color', label: 'Cor', type: 'color' }, onF));
+      else box.append(el('p', { class: 'info' }, 'Cada peça vem com a sua cor e fica presa na principal: mover ou girar a principal leva o conjunto.'));
       box.append(el('div', { class: 'props-actions' }, el('button', { class: 'btn small', onclick: () => this.app.importModel(), html: `${svgIcon(UI_ICONS.upload)}<span>Importar modelo GLB…</span>` })));
     } else if (t === 'agent') {
       const pal = el('div', { class: 'palette wide' });
