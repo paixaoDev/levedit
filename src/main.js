@@ -53,7 +53,7 @@ class App {
   // ------------------------------------------------------------ UI
   buildToolbar() {
     const bar = document.getElementById('toolbar');
-    const groups = [['select'], ['corridor', 'area', 'wall'], ['connector', 'asset', 'light', 'agent'], ['item', 'zone']];
+    const groups = [['select', 'build'], ['corridor', 'area', 'wall'], ['connector', 'asset', 'light', 'agent'], ['item', 'zone']];
     for (const g of groups) {
       const box = document.createElement('div');
       box.className = 'dock-group';

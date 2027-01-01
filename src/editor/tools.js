@@ -11,12 +11,14 @@ import { snap, lerp, smoothstep, deepClone } from '../util.js';
 import { snapTopToLevels, snapVertical, setWallHeight, wallHeightOf, worldTransform, toParentLocal } from '../levels.js';
 import { Gizmo, GIZMO_MODES, rayAxisParam } from './gizmo.js';
 import { captureOrig, moveObjects, rotateObjects, scaleObject } from './transform.js';
+import { BuildTool } from './buildTool.js';
 
 const PATH_TYPES = new Set(['corridor', 'wall', 'area']);
 const MOVABLE = new Set(['asset', 'agent', 'connector', 'light', 'item', 'zone']);
 
 export const TOOL_INFO = {
   select: { label: 'Selecionar', key: 'V', touch: 'Toque para selecionar · 1 dedo gira · 2 dedos movem e dão zoom', hint: 'Clique para selecionar · Shift soma · arraste para mover · Ctrl+G agrupa corredores' },
+  build: { label: 'Construir', key: 'B', touch: 'Toque para criar · toque de novo faz crescer (casa → sobrado → torre)', hint: 'Clique para criar · clique de novo faz crescer · Shift+clique volta um passo · arraste para fazer um muro · clique no muro muda a altura' },
   corridor: { label: 'Corredor', key: 'C', touch: 'Toque para pôr pontos · Concluir termina', hint: 'Clique para pôr pontos · Enter ou duplo clique termina · Esc cancela' },
   wall: { label: 'Parede', key: 'W', touch: 'Toque para pôr pontos · em sala circular os pontos encaixam nos anéis', hint: 'Clique para pôr pontos ou arraste a partir de uma parede para extrudar · em sala circular encaixa nos anéis · Alt solta' },
   area: { label: 'Área', key: 'A', touch: 'Toque para desenhar o contorno · toque no primeiro ponto fecha', hint: 'Desenhe o contorno · clique no primeiro ponto ou Enter para fechar' },
@@ -46,6 +48,8 @@ export class Tools extends EventTarget {
       light: { color: '#ffd9a0', intensity: 8, range: 14, y: 2.4 },
       item: { kind: 'key', color: '#d9a441' },
       zone: { w: 4, d: 4, usable: false },
+      // construção por clique e arraste: sequência, tamanho da casa da grade (m) e altura do muro
+      build: { set: 'casa', cell: 4, wall: 1 },
     };
     this.draft = null;
     this.drag = null;
@@ -80,6 +84,7 @@ export class Tools extends EventTarget {
     // gizmo de transformação (mover / girar / escalar) sobre a seleção
     this.gizmo = new Gizmo(vp, store);
     this.gizmo.coarse = this.coarse;
+    this.build = new BuildTool(this);
     this._bind();
     store.addEventListener('selection', () => { this._railCache = null; this.refreshHandles(); });
     store.addEventListener('change', () => { this._guideCache = null; this._railCache = null; this.refreshHandles(); });
@@ -93,6 +98,7 @@ export class Tools extends EventTarget {
     this._clearPreview();
     this._clearLinkHint();
     this._clearGuides();
+    this.build.clear();
     this.vp.dom.style.cursor = t === 'select' ? 'default' : 'crosshair';
     this.refreshHandles();
     this.dispatchEvent(new CustomEvent('toolchange', { detail: { tool: t } }));
@@ -108,6 +114,7 @@ export class Tools extends EventTarget {
   setOption(tool, key, value) {
     this.options[tool][key] = value;
     this._clearPreview();
+    this.build?.clear();
     this.dispatchEvent(new CustomEvent('toolchange', { detail: { tool: this.tool } }));
   }
 
@@ -233,6 +240,12 @@ export class Tools extends EventTarget {
       return;
     }
 
+    if (t === 'build') {
+      if (touch) { this.build.click(ndc, false); return; }
+      this._setControls(false);
+      this.build.down(ndc, e);
+      return;
+    }
     const p = this._cursorPoint(ndc, e);
     if (!p) return;
     this._setControls(false);
@@ -268,7 +281,7 @@ export class Tools extends EventTarget {
     if (this.vp.playing) return;
     if (e.pointerType === 'touch') { this._touchMove(e); return; }
     if (this._down && Math.hypot(e.clientX - this._down.x, e.clientY - this._down.y) > 4) this._down.moved = true;
-    if (e.target !== this.vp.dom && !this.drag) return;
+    if (e.target !== this.vp.dom && !this.drag && !this.build.press) return;
     const ndc = this.vp.ndc(e);
     if (this.drag) { this._doDrag(ndc, e); return; }
     if (this.tool === 'select') {
@@ -282,6 +295,7 @@ export class Tools extends EventTarget {
       this.vp.dom.style.cursor = h ? (h.kind === 'mid' ? 'copy' : h.kind === 'edge' ? 'ew-resize' : h.kind === 'top' || h.kind === 'lift' ? 'ns-resize' : 'grab') : ra ? 'copy' : 'default';
       return;
     }
+    if (this.tool === 'build') { this.build.move(ndc, e); return; }
     const p = this._cursorPoint(ndc, e);
     this.cursor = p;
     this.dispatchEvent(new CustomEvent('cursor', { detail: p }));
@@ -302,6 +316,7 @@ export class Tools extends EventTarget {
       if (isTap && !this.vp.playing) this._tap(e);
     }
     this._finishDrag();
+    if (this.tool === 'build' && e.pointerType !== 'touch' && e.button === 0) this.build.up(this.vp.ndc(e), e, cancelled);
     // arrastou desde o 1º ponto: a parede (ou o raio do círculo) termina onde soltou
     const dragDraw = this._dragDraw;
     this._dragDraw = false;

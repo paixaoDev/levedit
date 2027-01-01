@@ -9,6 +9,7 @@ import { objectLevelIds, assetHeight, suggestChildHeight, worldTransform, toPare
 import { samplePath, pathLength } from '../math/curve.js';
 import { JOIN_STYLES, markEdited } from '../builders/corridorPath.js';
 import { TOOL_INFO } from '../editor/tools.js';
+import { BUILD_SETS, WALL_STEPS } from '../editor/build.js';
 import { circleOf, circlePoints } from '../editor/polar.js';
 import { roofFields, lightFields } from './lighting.js';
 import { TOOL_ICONS, UI_ICONS, svgIcon } from './icons.js';
@@ -199,6 +200,24 @@ export class Panels {
         field(opt, { key: 'smooth', label: 'Curvatura', type: 'range', min: 0, max: 1, step: 0.05, show: (x) => x.shape !== 'circle' }, onF),
         opt.shape === 'circle' ? el('p', { class: 'info' }, 'Clique no centro e depois no raio (ou arraste do centro até o raio).') : null,
         ...polarFields(),
+      );
+    } else if (t === 'build') {
+      const pal = el('div', { class: 'palette wide' });
+      for (const [id, bs] of Object.entries(BUILD_SETS)) {
+        const last = bs.steps[bs.steps.length - 1].kind;
+        pal.append(el('button', {
+          type: 'button', class: opt.set === id ? 'active' : '', title: bs.hint,
+          onclick: () => set('set', id),
+          html: `<svg viewBox="0 0 24 24"><path d="${ASSET_ICONS[last] || ASSET_ICONS.cube}"/></svg><span>${bs.label}</span>`,
+        }));
+      }
+      const cur = BUILD_SETS[opt.set];
+      box.append(
+        pal,
+        el('p', { class: 'info' }, `${cur.steps.map((s) => s.label).join(' → ')}. Clique numa casa vazia para criar e clique de novo para crescer. Shift+clique volta um passo.`),
+        field(opt, { key: 'cell', label: 'Casa da grade', type: 'select', options: { 2: '2 m', 3: '3 m', 4: '4 m', 6: '6 m', 8: '8 m' } }, (k, v) => set(k, +v)),
+        field(opt, { key: 'wall', label: 'Muro ao arrastar', type: 'select', options: Object.fromEntries(WALL_STEPS.map((w, i) => [i, `${w.label} (${String(w.height).replace('.', ',')} m)`])) }, (k, v) => set(k, +v)),
+        el('p', { class: 'info' }, 'Arraste pela grade para fazer um muro (voltar ao começo fecha). Clique num muro para mudar a altura. Tudo vira objeto normal: selecione depois para ajustar.'),
       );
     } else if (t === 'connector') {
       box.append(field(opt, { key: 'style', label: 'Tipo', type: 'select', options: { stairs: 'Escada', ramp: 'Rampa' } }, onF));

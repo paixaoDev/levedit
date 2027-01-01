@@ -11,9 +11,36 @@ const G = {
   dodeca: (r) => sharedGeometry(`dod${r}`, () => new THREE.DodecahedronGeometry(r, 0)),
   cone: (r, h, s = 16) => sharedGeometry(`cone${r},${h},${s}`, () => new THREE.ConeGeometry(r, h, s)),
   capsule: (r, l) => sharedGeometry(`cap${r},${l}`, () => new THREE.CapsuleGeometry(r, l, 4, 12)),
+  gable: (w, h, d) => sharedGeometry(`gable${w},${h},${d}`, () => gableGeometry(w, h, d)),
   wedge: () => sharedGeometry('wedge', () => ribbon(
     [{ x: 0.5, z: -0.5 }, { x: 0.5, z: 0.5 }], [{ x: -0.5, z: -0.5 }, { x: -0.5, z: 0.5 }], [0, 0], [0.001, 1], { caps: true })),
 };
+
+/** Telhado de duas águas: prisma triangular com a cumeeira em X, base em y = 0. */
+function gableGeometry(w, h, d) {
+  const sh = new THREE.Shape();
+  sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(0, h); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
+  g.rotateY(Math.PI / 2); // perfil no plano ZY, extrudado ao longo de X
+  g.translate(-w / 2, 0, 0);
+  return g.toNonIndexed();
+}
+
+/** Janelas (faixas escuras rasas) nas quatro faces de um corpo quadrado. */
+function windows(c, half, floors, floorH, y0 = 0, { door = false } = {}) {
+  const out = [];
+  const dark = shade(c, -0.45);
+  for (let f = 0; f < floors; f++) {
+    const y = y0 + f * floorH + floorH * 0.55;
+    for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      if (door && f === 0 && nz === 1) continue;
+      const w = nx ? 0.06 : 1.1, d = nx ? 1.1 : 0.06;
+      out.push(part(G.box(w, 0.9, d), dark, nx * (half + 0.01), y, nz * (half + 0.01), { edges: false, collider: false }));
+    }
+  }
+  if (door) out.push(part(G.box(1.1, 2.1, 0.08), dark, 0, 1.05, half + 0.02, { collider: false }));
+  return out;
+}
 
 function part(geo, color, x = 0, y = 0, z = 0, opts = {}) {
   const m = makeMesh(geo, color, opts);
@@ -73,6 +100,36 @@ const BUILDERS = {
     part(G.box(2.1, 0.1, 0.06), c, 0, 0.85, 0),
   ],
   car: (c) => carParts(c),
+  // construção: casa de 4 × 4 m que cresce (o telhado é da cor da casa, mais escuro)
+  cottage: (c) => [
+    part(G.box(4, 3, 4), c, 0, 1.5, 0),
+    part(G.gable(4.4, 1.7, 4.5), shade(c, -0.32), 0, 3, 0),
+    ...windows(c, 2, 1, 3, 0, { door: true }),
+  ],
+  townhouse: (c) => [
+    part(G.box(4, 6, 4), c, 0, 3, 0),
+    part(G.box(4.2, 0.2, 4.2), shade(c, -0.12), 0, 3, 0),
+    part(G.gable(4.4, 1.9, 4.5), shade(c, -0.32), 0, 6, 0),
+    ...windows(c, 2, 2, 3, 0, { door: true }),
+  ],
+  tower: (c) => [
+    part(G.box(3.4, 9, 3.4), c, 0, 4.5, 0),
+    part(G.box(3.8, 0.35, 3.8), shade(c, -0.12), 0, 9.1, 0),
+    part(G.cone(2.9, 3, 4), shade(c, -0.32), 0, 10.75, 0, { ry: Math.PI / 4 }),
+    ...windows(c, 1.7, 3, 3, 0, { door: true }),
+  ],
+  watchtower: (c) => [
+    part(G.box(3.4, 11, 3.4), c, 0, 5.5, 0),
+    // topo andável (plataforma mais larga com ameias em volta)
+    part(G.box(4.4, 0.4, 4.4), shade(c, -0.12), 0, 11.2, 0),
+    ...[-1.7, -0.57, 0.57, 1.7].flatMap((t) => [
+      part(G.box(0.6, 0.9, 0.35), c, t, 11.85, 2.02),
+      part(G.box(0.6, 0.9, 0.35), c, t, 11.85, -2.02),
+      part(G.box(0.35, 0.9, 0.6), c, 2.02, 11.85, t),
+      part(G.box(0.35, 0.9, 0.6), c, -2.02, 11.85, t),
+    ]),
+    ...windows(c, 1.7, 3, 3.3, 0.4, { door: true }),
+  ],
   door: (c) => [
     part(G.box(0.15, 2.3, 0.3), shade(c, -0.25), -0.65, 1.15, 0),
     part(G.box(0.15, 2.3, 0.3), shade(c, -0.25), 0.65, 1.15, 0),
@@ -139,6 +196,10 @@ export const ASSET_ICONS = {
   fence: 'M5 6v14 M19 6v14 M3 10h18 M3 16h18',
   car: 'M3 15v-3l3-4h10l3 4v3z M7 17a1.5 1.5 0 1 0 0.01 0 M17 17a1.5 1.5 0 1 0 0.01 0',
   door: 'M7 21V3h10v18 M14 12h1',
+  cottage: 'M4 11l8-6 8 6 M6 10v10h12V10 M10 20v-5h4v5',
+  townhouse: 'M5 8l7-5 7 5 M6 7v14h12V7 M9 11h2 M13 11h2 M10 21v-4h4v4',
+  tower: 'M12 2l5 5H7z M8 7h8v14H8z M11 11h2 M11 15h2',
+  watchtower: 'M6 3v3h2V4h2v2h4V4h2v2h2V3 M6 6h12v2H6z M8 8h8v13H8z M11 12h2',
   custom: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5',
 };
 
