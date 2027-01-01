@@ -13,6 +13,7 @@ import { TOOL_ICONS, UI_ICONS, svgIcon } from './ui/icons.js';
 import { PlayMode } from './play/play.js';
 import { emptyDoc } from './model.js';
 import { sampleDoc } from './sample.js';
+import { kitDoc } from './kits.js';
 import { customModels } from './builders/assets.js';
 import { makeContext, corridorSamples } from './builders/index.js';
 import { nodeHalf, attachEnd } from './builders/corridorPath.js';
@@ -534,6 +535,18 @@ class App {
         this.toast('Level vazio criado · Desfazer traz o anterior de volta');
         break;
       }
+      case 'new-map': {
+        const dlg = document.getElementById('new-dialog');
+        if (!dlg.dataset.bound) {
+          dlg.dataset.bound = '1';
+          dlg.querySelectorAll('.kit-card').forEach((b) => b.addEventListener('click', () => {
+            dlg.close();
+            this.newMap(b.dataset.kit || null, document.getElementById('kit-starter').checked);
+          }));
+        }
+        dlg.showModal();
+        break;
+      }
       case 'sample': {
         const prev = JSON.stringify(this.store.doc);
         this.store.load(sampleDoc());
@@ -552,6 +565,19 @@ class App {
       case 'help': document.getElementById('help-dialog').showModal(); break;
       default: break;
     }
+  }
+
+  /** Mapa novo com um kit de objetos padrões (ou vazio); o anterior fica no desfazer. */
+  newMap(kit, starter) {
+    if (!kit) { this.fileAction('new'); return; }
+    this.tools.cancelDraft();
+    this.tools.setTool('select');
+    const prev = JSON.stringify(this.store.doc);
+    this.store.load(kitDoc(kit, { starter }));
+    this.store.undoStack.push(prev);
+    this.vp.frameAll();
+    if (!starter) this.tools.setTool('asset');
+    this.toast(starter ? 'Mapa criado com o kit · os objetos dele estão na ferramenta Asset (O)' : 'Kit escolhido · escolha um objeto ou conjunto e clique na cena');
   }
 
   async openJson(file) {

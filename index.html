@@ -40,7 +40,7 @@
         <button class="icon-btn" id="btn-file" data-tip="Arquivo" aria-label="Arquivo" aria-haspopup="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <div class="menu-pop" id="menu-file" role="menu" hidden>
           <div class="menu-label">Level</div>
-          <button data-act="new"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4"/></svg>Novo level vazio</button>
+          <button data-act="new-map"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4"/></svg>Novo mapa…</button>
           <button data-act="sample"><svg viewBox="0 0 24 24"><path d="M4 16c4 0 4-8 8-8s4 8 8 8"/></svg>Carregar exemplo</button>
           <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>Abrir JSON…</button>
           <button data-act="save"><svg viewBox="0 0 24 24"><path d="M12 4v11 M7 10l5 5 5-5 M5 20h14"/></svg>Salvar JSON<kbd>Ctrl S</kbd></button>
@@ -140,6 +140,18 @@
     <p>Com um corredor, parede ou área selecionado: <b>quadrados</b> são nós (arraste; botão direito ou Alt+clique remove) e <b>losangos</b> no meio de cada trecho criam um nó novo. Nos corredores, as <b>bolinhas</b> nas quinas mudam a largura só naquele nó (Shift muda os dois lados, botão direito reseta). Engordar ou mover um nó empurra um corredor vizinho sem agentes; se ele tiver agentes, ou for parede/área, para rente (Alt atravessa). "Curvatura" 0 deixa cantos vivos. Alt desliga o ímã.</p>
     <h4>Junções e grupos</h4>
     <p>Comece ou termine um corredor sobre outro: ele ramifica e a parede do outro abre com porta. Um anel laranja mostra onde a ponta vai se conectar. Um corredor que termina dentro ou na borda de uma área abre porta nela, e áreas encostadas ganham porta na parede em comum. Selecione corredores com Shift+clique e aperte Ctrl+G para que compartilhem estilo e se conectem.</p>
+  </dialog>
+
+ <dialog id="new-dialog" class="dialog new-dialog" aria-label="Novo mapa">
+    <div class="dialog-head"><h3>Novo mapa</h3><form method="dialog"><button class="icon-btn" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></div>
+    <p>Escolha um kit: a paleta de assets passa a mostrar primeiro os objetos dele, com cores prontas, e conjuntos como quarto, sala e cozinha. Dá para trocar o kit depois, na ferramenta Asset.</p>
+    <div class="kit-cards" id="kit-cards">
+      <button type="button" class="kit-card" data-kit=""><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4"/></svg><b>Vazio</b><span>Sem kit, todos os assets.</span></button>
+      <button type="button" class="kit-card" data-kit="house"><svg viewBox="0 0 24 24"><path d="M3 18v-7h18v7 M3 14h18 M6 11V8h5v3"/></svg><b>Casa</b><span>Cômodos e móveis: quarto, sala, cozinha, banheiro.</span></button>
+      <button type="button" class="kit-card" data-kit="village"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6"/></svg><b>Rua e vila</b><span>Casas prontas, telhados, postes e objetos de rua.</span></button>
+    </div>
+    <label class="switch kit-starter"><input type="checkbox" id="kit-starter" role="switch" checked /><span class="track" aria-hidden="true"></span><span class="switch-text">Já começar com um exemplo montado com o kit</span></label>
+    <p class="kit-foot">O mapa atual continua a um Ctrl+Z de distância.</p>
   </dialog>
 
   <dialog id="logic-dialog" class="dialog logic-dialog" aria-label="Lógica do jogo"></dialog>

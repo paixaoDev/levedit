@@ -67,6 +67,7 @@ export const TYPE_DEFAULTS = {
     floor: { enabled: true, thickness: 0.2, color: '#f4f1ea' },
     walls: { enabled: true, height: 3, thickness: 0.3, color: '#ffffff', mode: 'continuous' },
     joins: { areas: 'door' },
+    noDoorWith: [], // áreas vizinhas com quem esta não abre porta (parede inteira)
     doorWidth: 1.6,
     roof: ROOF_DEFAULTS,
     proc: PROC_DEFAULTS,
@@ -189,6 +190,33 @@ export const ASSET_KINDS = {
   fence: 'Cerca',
   car: 'Carro (prop)',
   door: 'Porta',
+  // kit casa
+  bed: 'Cama',
+  nightstand: 'Criado-mudo',
+  wardrobe: 'Guarda-roupa',
+  desk: 'Escrivaninha',
+  sofa: 'Sofá',
+  armchair: 'Poltrona',
+  coffeeTable: 'Mesa de centro',
+  tv: 'TV com rack',
+  table: 'Mesa de jantar',
+  chair: 'Cadeira',
+  counter: 'Bancada com pia',
+  stove: 'Fogão',
+  fridge: 'Geladeira',
+  toilet: 'Vaso sanitário',
+  bathtub: 'Banheira',
+  basin: 'Pia com espelho',
+  shelf: 'Estante',
+  rug: 'Tapete',
+  plant: 'Vaso de planta',
+  window: 'Janela',
+  // kit rua e vila
+  house: 'Casa (bloco)',
+  roof: 'Telhado',
+  mailbox: 'Caixa de correio',
+  trashBin: 'Lixeira',
+  planter: 'Floreira',
   custom: 'Modelo importado',
 };
 
@@ -261,6 +289,8 @@ export function emptyDoc() {
     activeLevelId: l0.id,
     objects: [],
     customAssets: {},
+    // kit de objetos padrões do mapa (src/kits.js): a paleta mostra os objetos dele primeiro
+    kit: null,
     logic: JSON.parse(JSON.stringify(LOGIC_DEFAULTS)),
   };
 }

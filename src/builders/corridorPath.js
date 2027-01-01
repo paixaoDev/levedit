@@ -273,6 +273,7 @@ function sharedDoors(info, A, B) {
   if (Math.abs(A.ol.y - B.ol.y) > 1) return;
   const style = a.joins?.areas || 'door';
   if (style === 'none' || (b.joins?.areas || 'door') === 'none') return;
+  if (a.noDoorWith?.includes(b.id) || b.noDoorWith?.includes(a.id)) return;
   if (overlapping(A, B)) return; // sobrepostas se fundem (mergeCuts), sem porta
   if (!a.walls?.enabled || !b.walls?.enabled) return; // sem parede (plataforma): nada a abrir
   const tol = (a.walls.enabled ? a.walls.thickness : 0) + (b.walls.enabled ? b.walls.thickness : 0) + 0.3;
